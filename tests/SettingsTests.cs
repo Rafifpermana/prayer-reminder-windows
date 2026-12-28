@@ -31,6 +31,8 @@ namespace PengingatSholat.Tests
             Assert.True(result.AlwaysVisible);
             Assert.True(result.RemindBefore);
             Assert.False(result.ShowScheduleAtStart);
+            Assert.True(result.ShowImsak);
+            Assert.Equal(0, result.HijriAdjustment);
             Assert.Null(result.MutedUntil);
             Assert.Equal(PrayerMode.Adhan, result.Mode[Prayer.Isya]);
             Assert.Equal(0, result.Adjustment[Prayer.Subuh]);
@@ -45,6 +47,8 @@ namespace PengingatSholat.Tests
                 AlwaysVisible = false,
                 RemindBefore = false,
                 ShowScheduleAtStart = true,
+                ShowImsak = false,
+                HijriAdjustment = -1,
                 MutedUntil = At("25 17:50"),
             };
             original.Mode[Prayer.Dzuhur] = PrayerMode.Silent;
@@ -57,6 +61,8 @@ namespace PengingatSholat.Tests
             Assert.False(result.AlwaysVisible);
             Assert.False(result.RemindBefore);
             Assert.True(result.ShowScheduleAtStart);
+            Assert.False(result.ShowImsak);
+            Assert.Equal(-1, result.HijriAdjustment);
             Assert.Equal(At("25 17:50"), result.MutedUntil);
             Assert.Equal(PrayerMode.Silent, result.Mode[Prayer.Dzuhur]);
             Assert.Equal(-3, result.Adjustment[Prayer.Maghrib]);
@@ -74,6 +80,8 @@ namespace PengingatSholat.Tests
                 "SelaluTampil=False",
                 "Ingatkan=False",
                 "JadwalSaatMulai=True",
+                "TampilImsak=False",
+                "GeserHijriah=1",
                 "SenyapSampai=2026-12-25T17:50:00.0000000+07:00",
                 "ModeSubuh=Adzan",
                 "KoreksiSubuh=2",
@@ -97,6 +105,46 @@ namespace PengingatSholat.Tests
         }
 
         [Fact]
+        public void Load_FileFromVersion10_KeepsValuesAndUsesNewDefaults()
+        {
+            File.WriteAllLines(
+                path,
+                new[]
+                {
+                    "Kota=2622",
+                    "LokasiOtomatis=False",
+                    "Volume=35",
+                    "SelaluTampil=False",
+                    "Ingatkan=True",
+                    "JadwalSaatMulai=True",
+                    "ModeSubuh=Adzan",
+                    "KoreksiSubuh=2",
+                }
+            );
+
+            Settings result = Settings.Load(path);
+
+            Assert.Equal("2622", result.CityId);
+            Assert.Equal(35, result.Volume);
+            Assert.Equal(2, result.Adjustment[Prayer.Subuh]);
+            Assert.True(result.ShowImsak);
+            Assert.Equal(0, result.HijriAdjustment);
+        }
+
+        [Theory]
+        [InlineData(0, 1, 1)]
+        [InlineData(1, 1, 1)]
+        [InlineData(-1, -1, -1)]
+        public void ChangeHijriAdjustment_AtMostOneDay(int initial, int change, int expected)
+        {
+            Settings settings = new Settings { HijriAdjustment = initial };
+
+            settings.ChangeHijriAdjustment(change);
+
+            Assert.Equal(expected, settings.HijriAdjustment);
+        }
+
+        [Fact]
         public void Load_BrokenLinesSkippedAndNumbersLimited()
         {
             File.WriteAllLines(
@@ -108,6 +156,8 @@ namespace PengingatSholat.Tests
                     "SelaluTampil=mungkin",
                     "ModeIsya=99",
                     "KoreksiSubuh=15",
+                    "TampilImsak=entah",
+                    "GeserHijriah=9",
                     "Ingatkan=False",
                 }
             );
@@ -118,6 +168,8 @@ namespace PengingatSholat.Tests
             Assert.True(result.AlwaysVisible);
             Assert.Equal(PrayerMode.Adhan, result.Mode[Prayer.Isya]);
             Assert.Equal(10, result.Adjustment[Prayer.Subuh]);
+            Assert.True(result.ShowImsak);
+            Assert.Equal(1, result.HijriAdjustment);
             Assert.False(result.RemindBefore);
         }
 

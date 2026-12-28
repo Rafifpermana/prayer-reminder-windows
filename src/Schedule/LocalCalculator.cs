@@ -53,12 +53,15 @@ namespace PengingatSholat
                 Math.Atan(1 / (1 + Math.Tan(ToRadians(Math.Abs(latitude - declination)))))
             );
 
+            TimeSpan subuh = RoundUp(noon - HoursFromNoon(-20, latitude, declination), 2);
+
             return new DaySchedule
             {
                 Date = date.Date,
                 UtcOffset = utcOffset,
                 IsEstimate = true,
-                Subuh = RoundUp(noon - HoursFromNoon(-20, latitude, declination), 2),
+                Imsak = subuh - KemenagSource.ImsakLead,
+                Subuh = subuh,
                 Sunrise = RoundUp(noon - HoursFromNoon(-0.833, latitude, declination), -4),
                 Dzuhur = RoundUp(noon, 3),
                 Ashar = RoundUp(noon + HoursFromNoon(asharAltitude, latitude, declination), 2),

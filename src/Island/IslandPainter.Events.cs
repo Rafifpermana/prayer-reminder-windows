@@ -15,7 +15,7 @@ namespace PengingatSholat
             DrawIcon(g, prayer, new RectangleF(20, 16, 28, 28));
             DrawText(
                 g,
-                prayer + " starts soon",
+                content.Target.Name + " starts soon",
                 17,
                 true,
                 White,

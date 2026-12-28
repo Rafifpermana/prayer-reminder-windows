@@ -244,6 +244,15 @@ namespace PengingatSholat
                 new RectangleF(332, 52, 200, 22),
                 StringAlignment.Far
             );
+            DrawText(
+                g,
+                content.HijriText,
+                15,
+                false,
+                Gray,
+                new RectangleF(332, 74, 200, 22),
+                StringAlignment.Far
+            );
 
             GraphicsState savedState = g.Save();
             g.TranslateTransform(28, 90);
@@ -251,6 +260,19 @@ namespace PengingatSholat
             g.Restore(savedState);
 
             DrawPrayerTimes(g, content);
+
+            if (content.ShowImsak)
+            {
+                DrawText(
+                    g,
+                    "Imsak " + day.ImsakTime.ToString("HH:mm", CultureInfo.InvariantCulture),
+                    13,
+                    false,
+                    ColorOf(Prayer.Subuh),
+                    new RectangleF(28, 238, 100.8f, 18),
+                    StringAlignment.Center
+                );
+            }
 
             DrawText(
                 g,

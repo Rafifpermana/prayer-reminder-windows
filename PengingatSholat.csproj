@@ -8,7 +8,7 @@
     <ApplicationManifest>assets\app.manifest</ApplicationManifest>
     <ApplicationIcon>assets\app.ico</ApplicationIcon>
     <AssemblyTitle>Prayer Reminder</AssemblyTitle>
-    <Version>1.0.1</Version>
+    <Version>1.1.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
@@ -29,6 +29,7 @@
   <ItemGroup>
     <Compile Include="src\**\*.cs" />
     <EmbeddedResource Include="assets\cities.txt" LogicalName="cities.txt" />
+    <EmbeddedResource Include="assets\hijri-months.txt" LogicalName="hijri-months.txt" />
     <None
       Include="assets\sounds\*.mp3"
       Link="Sounds\%(Filename)%(Extension)"

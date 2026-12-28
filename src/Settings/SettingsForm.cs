@@ -18,9 +18,21 @@ namespace PengingatSholat
         // Tiap isian menitipkan cara mengisi dirinya di sini, lalu RefreshValues menjalankan semuanya
         private readonly List<Action> fillers = new List<Action>();
         private bool isFilling;
+        private Version availableVersion;
 
         public event EventHandler Changed;
         public event EventHandler TestClicked;
+        public event EventHandler UpdateClicked;
+
+        public Version AvailableVersion
+        {
+            get { return availableVersion; }
+            set
+            {
+                availableVersion = value;
+                RefreshValues();
+            }
+        }
 
         public SettingsForm(Settings settings, AutoStart autoStart)
         {
@@ -28,7 +40,7 @@ namespace PengingatSholat
             this.autoStart = autoStart;
 
             SuspendLayout();
-            ClientSize = new Size(640, 624);
+            ClientSize = new Size(640, 632);
             Text = "Prayer Reminder Settings";
             Font = new Font("Segoe UI", 10.5f);
             BackColor = Color.White;
@@ -40,9 +52,9 @@ namespace PengingatSholat
 
             AddLocationSection(16);
             AddPrayerSection(92);
-            AddSoundSection(368);
-            AddDisplaySection(452);
-            AddFooter(564);
+            AddSoundSection(358);
+            AddDisplaySection(440);
+            AddFooter(576);
 
             // Dipasang paling akhir, supaya tiap isi hanya dibesarkan satu kali
             AutoScaleDimensions = new SizeF(96, 96);
@@ -133,8 +145,13 @@ namespace PengingatSholat
                 Place(new Panel { BackColor = OptionBackground }, 32, y, 576, 1);
                 AddLabel(prayer.ToString(), 32, y + 8, 110, Dark, ContentAlignment.MiddleLeft);
                 AddModeOptions(prayer, y + 6);
-                AddAdjustment(prayer, y + 6);
-                y += 46;
+                AddStepper(
+                    "adjustment " + prayer,
+                    y + 6,
+                    () => settings.Adjustment[prayer],
+                    change => settings.ChangeAdjustment(prayer, change)
+                );
+                y += 44;
             }
         }
 
@@ -177,17 +194,17 @@ namespace PengingatSholat
             button.FlatAppearance.MouseOverBackColor = isSelected ? Color.Black : Color.White;
         }
 
-        private void AddAdjustment(Prayer prayer, int y)
+        private void AddStepper(string name, int y, Func<int> getValue, Action<int> change)
         {
             Label valueLabel = AddLabel("", 508, y + 2, 62, Dark, ContentAlignment.MiddleCenter);
             Button minusButton = AddButton("−", 470, y, 36);
             Button plusButton = AddButton("+", 572, y, 36);
 
-            minusButton.AccessibleName = "Decrease adjustment " + prayer;
-            plusButton.AccessibleName = "Increase adjustment " + prayer;
-            minusButton.Click += (s, e) => Change(() => settings.ChangeAdjustment(prayer, -1));
-            plusButton.Click += (s, e) => Change(() => settings.ChangeAdjustment(prayer, 1));
-            fillers.Add(() => valueLabel.Text = settings.Adjustment[prayer].ToString("+0;−0;0"));
+            minusButton.AccessibleName = "Decrease " + name;
+            plusButton.AccessibleName = "Increase " + name;
+            minusButton.Click += (s, e) => Change(() => change(-1));
+            plusButton.Click += (s, e) => Change(() => change(1));
+            fillers.Add(() => valueLabel.Text = getValue().ToString("+0;−0;0"));
         }
 
         private void AddSoundSection(int y)
@@ -220,43 +237,63 @@ namespace PengingatSholat
             AddCheckBox(
                 "Start with Windows",
                 32,
-                y + 34,
+                y + 32,
                 () => autoStart.IsEnabled,
                 autoStart.SetEnabled
             );
             AddCheckBox(
                 "Always show on screen",
                 330,
-                y + 34,
+                y + 32,
                 () => settings.AlwaysVisible,
                 value => settings.AlwaysVisible = value
             );
             AddCheckBox(
                 "Remind me 10 minutes before",
                 32,
-                y + 66,
+                y + 63,
                 () => settings.RemindBefore,
                 value => settings.RemindBefore = value
             );
             AddCheckBox(
                 "Show schedule at startup",
                 330,
-                y + 66,
+                y + 63,
                 () => settings.ShowScheduleAtStart,
                 value => settings.ShowScheduleAtStart = value
+            );
+            AddCheckBox(
+                "Show imsak in Ramadan",
+                32,
+                y + 94,
+                () => settings.ShowImsak,
+                value => settings.ShowImsak = value
+            );
+            AddLabel("Adjust Hijri date", 330, y + 94, 130, Dark, ContentAlignment.MiddleLeft);
+            AddStepper(
+                "Hijri date",
+                y + 94,
+                () => settings.HijriAdjustment,
+                settings.ChangeHijriAdjustment
             );
         }
 
         private void AddFooter(int y)
         {
-            AddLabel(
-                "Changes are saved automatically.",
+            Place(
+                new Label { Text = "Version " + UpdateChecker.CurrentVersion, ForeColor = Gray },
                 32,
-                y + 8,
+                y,
                 300,
-                Gray,
-                ContentAlignment.MiddleLeft
+                20
             );
+            LinkLabel updateLink = Place(new LinkLabel(), 32, y + 21, 300, 20);
+
+            fillers.Add(() =>
+                updateLink.Text =
+                    availableVersion == null ? "" : "Version " + availableVersion + " is available"
+            );
+            updateLink.LinkClicked += (s, e) => UpdateClicked?.Invoke(this, EventArgs.Empty);
 
             Button doneButton = AddButton("Done", 498, y, 110);
             doneButton.Height = 40;

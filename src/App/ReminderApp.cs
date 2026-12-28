@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Net.NetworkInformation;
 using System.Threading;
@@ -19,6 +20,7 @@ namespace PengingatSholat
         private readonly TrayIcon tray = new TrayIcon();
         private readonly AdhanPlayer player = new AdhanPlayer();
         private readonly LocationFinder locationFinder;
+        private readonly UpdateChecker updateChecker = new UpdateChecker();
         private readonly Timer timer = new Timer();
         private readonly Timer networkDelay = new Timer { Interval = 2000 };
         private readonly Timer closeDelay = new Timer();
@@ -52,6 +54,7 @@ namespace PengingatSholat
             locationFinder = new LocationFinder(settings);
             locationFinder.CityFound += OnCityFound;
             locationFinder.Failed += OnLocationFailed;
+            updateChecker.Found += OnUpdateFound;
             tray.Clicked += OnTrayClicked;
             tray.CommandSelected += OnCommandSelected;
             island.ButtonClicked += OnButtonClicked;
@@ -75,6 +78,7 @@ namespace PengingatSholat
             DateTimeOffset now = DateTimeOffset.Now;
             ResetScheduleIfCityChanged();
             locationFinder.Check(now);
+            CheckForUpdate(now);
 
             if (!isLoading && PrayerClock.NeedsReload(now, lastLoad, schedule))
             {
@@ -105,6 +109,8 @@ namespace PengingatSholat
                     Target = target,
                     Now = now,
                     City = City.ShortName,
+                    HijriText = settings.HijriDateOf(next.Day)?.ToString(),
+                    ShowImsak = settings.ShowsImsak(next.Day),
                     IsAudible = player.IsAudible,
                     AlwaysVisible = settings.AlwaysVisible,
                     MutedUntil = isMuted ? settings.MutedUntil : null,
@@ -114,7 +120,7 @@ namespace PengingatSholat
                 next.Prayer,
                 PrayerClock.TrayText(next, now) + (isMuted ? " (muted)" : "")
             );
-            tray.UpdateMenu(isMuted, settings.AlwaysVisible);
+            tray.UpdateMenu(isMuted, settings.AlwaysVisible, updateChecker.Available);
 
             TimeSpan interval =
                 shape == IslandShape.Soon
@@ -207,6 +213,23 @@ namespace PengingatSholat
             }
         }
 
+        private async void CheckForUpdate(DateTimeOffset now)
+        {
+            await updateChecker.CheckAsync(now);
+        }
+
+        private static void OpenDownloadPage()
+        {
+            try
+            {
+                Process.Start(UpdateChecker.DownloadPage);
+            }
+            catch (Exception e)
+            {
+                Log.Write("Halaman unduhan gagal dibuka: " + e.Message);
+            }
+        }
+
         private void SwitchTo(IslandShape newShape)
         {
             SetShape(newShape, target);
@@ -268,6 +291,9 @@ namespace PengingatSholat
                 case TrayCommand.OpenSettings:
                     OpenSettings();
                     break;
+                case TrayCommand.GetUpdate:
+                    OpenDownloadPage();
+                    break;
                 case TrayCommand.Exit:
                     ExitThread();
                     break;
@@ -278,9 +304,13 @@ namespace PengingatSholat
         {
             if (settingsWindow == null)
             {
-                settingsWindow = new SettingsForm(settings, new AutoStart());
+                settingsWindow = new SettingsForm(settings, new AutoStart())
+                {
+                    AvailableVersion = updateChecker.Available,
+                };
                 settingsWindow.Changed += OnSettingsChanged;
                 settingsWindow.TestClicked += (s, e) => TestAdhan();
+                settingsWindow.UpdateClicked += (s, e) => OpenDownloadPage();
                 settingsWindow.FormClosed += (s, e) => settingsWindow = null;
                 settingsWindow.Show();
             }
@@ -335,6 +365,16 @@ namespace PengingatSholat
             Refresh();
         }
 
+        private void OnUpdateFound(object sender, EventArgs e)
+        {
+            if (settingsWindow != null)
+            {
+                settingsWindow.AvailableVersion = updateChecker.Available;
+            }
+
+            Refresh();
+        }
+
         private void OnLocationFailed(object sender, EventArgs e)
         {
             if (!settings.IsCityKnown && !alreadyAsked)
@@ -353,6 +393,7 @@ namespace PengingatSholat
         {
             networkDelay.Stop();
             locationFinder.CheckAgain();
+            updateChecker.Retry();
             networkDelay.Start();
         }
 

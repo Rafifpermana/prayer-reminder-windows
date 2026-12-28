@@ -12,6 +12,9 @@ namespace PengingatSholat
 {
     public class KemenagSource
     {
+        // Jarak imsak ke Subuh menurut Kemenag
+        public static readonly TimeSpan ImsakLead = TimeSpan.FromMinutes(10);
+
         private const string BaseUrl = "https://api.myquran.com/v2/sholat/jadwal/";
         private static readonly HttpClient Http = new HttpClient
         {
@@ -65,12 +68,17 @@ namespace PengingatSholat
                     throw new FormatException("Tanggal jadwal tidak urut: " + day.Date);
                 }
 
+                TimeSpan subuh = ParseTime(day.Subuh);
+
                 result.Add(
                     new DaySchedule
                     {
                         Date = expected,
                         UtcOffset = utcOffset,
-                        Subuh = ParseTime(day.Subuh),
+                        Imsak = string.IsNullOrEmpty(day.Imsak)
+                            ? subuh - ImsakLead
+                            : ParseTime(day.Imsak),
+                        Subuh = subuh,
                         Sunrise = ParseTime(day.Sunrise),
                         Dzuhur = ParseTime(day.Dzuhur),
                         Ashar = ParseTime(day.Ashar),
@@ -194,6 +202,9 @@ namespace PengingatSholat
         {
             [DataMember(Name = "date")]
             public string Date { get; set; }
+
+            [DataMember(Name = "imsak")]
+            public string Imsak { get; set; }
 
             [DataMember(Name = "subuh")]
             public string Subuh { get; set; }

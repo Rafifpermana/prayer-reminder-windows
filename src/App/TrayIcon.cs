@@ -16,12 +16,15 @@ namespace PengingatSholat
         AlwaysVisible,
         OpenSettings,
         Exit,
+        GetUpdate,
     }
 
     public class TrayIcon : IDisposable
     {
         private readonly NotifyIcon icon = new NotifyIcon();
         private readonly ContextMenuStrip menu = new ContextMenuStrip();
+        private readonly ToolStripItem updateItem;
+        private readonly ToolStripSeparator updateSeparator = new ToolStripSeparator();
         private readonly ToolStripMenuItem muteMenu = new ToolStripMenuItem("Mute");
         private readonly ToolStripItem unmuteItem;
         private readonly ToolStripMenuItem alwaysVisibleItem;
@@ -32,6 +35,9 @@ namespace PengingatSholat
 
         public TrayIcon()
         {
+            updateItem = AddItem(menu.Items, "", TrayCommand.GetUpdate);
+            updateItem.Font = new Font(menu.Font, FontStyle.Bold);
+            menu.Items.Add(updateSeparator);
             AddItem(menu.Items, "Today's schedule", TrayCommand.OpenSchedule);
             AddItem(menu.Items, "Test adhan", TrayCommand.TestAdhan);
 
@@ -54,8 +60,16 @@ namespace PengingatSholat
             icon.MouseClick += OnIconClicked;
         }
 
-        public void UpdateMenu(bool isMuted, bool alwaysVisible)
+        public ContextMenuStrip Menu
         {
+            get { return menu; }
+        }
+
+        public void UpdateMenu(bool isMuted, bool alwaysVisible, Version newVersion)
+        {
+            updateItem.Text = "Get version " + newVersion;
+            updateItem.Visible = newVersion != null;
+            updateSeparator.Visible = newVersion != null;
             muteMenu.Checked = isMuted;
             unmuteItem.Visible = isMuted;
             alwaysVisibleItem.Checked = alwaysVisible;

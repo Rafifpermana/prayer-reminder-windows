@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Linq;
+using System.Reflection;
 using System.Windows.Forms;
 using Microsoft.Win32;
 using Xunit;
@@ -103,6 +104,37 @@ namespace PengingatSholat.Tests
         }
 
         [Fact]
+        public void ImsakAndHijriDate_ChangeSettings()
+        {
+            Assert.True(Find<CheckBox>("Show imsak in Ramadan").Checked);
+
+            Find<CheckBox>("Show imsak in Ramadan").Checked = false;
+            Click(Find<Button>("Increase Hijri date"));
+
+            Assert.False(settings.ShowImsak);
+            Assert.Equal(1, settings.HijriAdjustment);
+            Assert.Equal(2, changeCount);
+        }
+
+        [Fact]
+        public void Footer_ShowsVersionAndNewVersionLink()
+        {
+            LinkLabel link = AllControls(window).OfType<LinkLabel>().Single();
+            int clickCount = 0;
+            window.UpdateClicked += (s, e) => clickCount++;
+
+            Assert.Contains(AllControls(window), x => x.Text == "Version 1.1.0");
+            Assert.Equal("", link.Text);
+
+            window.AvailableVersion = new Version(1, 2, 0);
+
+            Assert.Equal("Version 1.2.0 is available", link.Text);
+            Assert.Equal(0, changeCount);
+            ((IButtonControl)link).PerformClick();
+            Assert.Equal(1, clickCount);
+        }
+
+        [Fact]
         public void RefreshValues_FollowsTrayChanges()
         {
             settings.AlwaysVisible = false;
@@ -148,6 +180,14 @@ namespace PengingatSholat.Tests
                 IslandLayout.ButtonAt(IslandShape.Schedule, new PointF(494, 272))
             );
             Assert.False(IslandLayout.Settings.IntersectsWith(IslandLayout.Close));
+        }
+
+        // PerformClick tidak berlaku selama jendelanya belum ditampilkan
+        private static void Click(Button button)
+        {
+            typeof(Button)
+                .GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(button, new object[] { EventArgs.Empty });
         }
 
         private T Find<T>(string name)

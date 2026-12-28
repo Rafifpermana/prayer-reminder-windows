@@ -16,25 +16,28 @@ You need Windows 11, or Windows 10 version 1903 or later. Administrator rights a
 
 - Shows the next prayer and the time remaining
 - Reminds you 10 minutes before, then plays the adhan
+- Shows the Hijri date, and in Ramadan also the imsak time, with a silent countdown 10 minutes before
 - Finds your city from your laptop's location, or lets you choose from 517 cities and regencies in Indonesia
 - Works offline with the saved schedule or its own calculation
 - Lets you set each prayer to adhan, silent, or off, and adjust its time by up to 10 minutes
 - Can be muted for 1 hour, 2 hours, or until tomorrow
 - Hides the small view while another app is full screen
+- Tells you when a new version is available
 
 ## How to use
 
 The app has an icon near the clock. Left-click it to see the schedule for the day. Right-click it for the menu:
 
-| Menu                  | What it does                                    |
-| --------------------- | ----------------------------------------------- |
-| Today's schedule      | Opens the schedule for the day                  |
-| Test adhan            | Plays the adhan as a test                       |
-| Mute                  | Mutes for 1 hour, 2 hours, or until tomorrow    |
-| Unmute                | Turns the sound back on, shown only while muted |
-| Always show on screen | Shows or hides the small view                   |
-| Settings              | Opens the settings: city, prayers, and volume   |
-| Exit                  | Closes the app                                  |
+| Menu                  | What it does                                                    |
+| --------------------- | --------------------------------------------------------------- |
+| Get version ...       | Opens the download page, shown only when there is a new version |
+| Today's schedule      | Opens the schedule for the day                                  |
+| Test adhan            | Plays the adhan as a test                                       |
+| Mute                  | Mutes for 1 hour, 2 hours, or until tomorrow                    |
+| Unmute                | Turns the sound back on, shown only while muted                 |
+| Always show on screen | Shows or hides the small view                                   |
+| Settings              | Opens the settings: city, prayers, and volume                   |
+| Exit                  | Closes the app                                                  |
 
 If the app cannot find your city, the settings window opens. Click **Change city** to choose it yourself.
 
@@ -42,10 +45,11 @@ To remove the app, close it with **Exit**, then uninstall it from the Windows Se
 
 ## Privacy
 
-| Service                                      | What is sent                         | Why                           |
-| -------------------------------------------- | ------------------------------------ | ----------------------------- |
-| [myQuran](https://api.myquran.com)           | City number and month                | To get the Kemenag schedule   |
-| [BigDataCloud](https://www.bigdatacloud.com) | Your position, rounded to about 1 km | To find the name of your city |
+| Service                                      | What is sent                         | Why                                                            |
+| -------------------------------------------- | ------------------------------------ | -------------------------------------------------------------- |
+| [myQuran](https://api.myquran.com)           | City number and month                | To get the Kemenag schedule                                    |
+| [BigDataCloud](https://www.bigdatacloud.com) | Your position, rounded to about 1 km | To find the name of your city                                  |
+| [GitHub](https://github.com)                 | The app name, nothing about you      | To check for a new version, when the app starts and once a day |
 
 Your position is not sent if you turn off **Follow laptop location** in the settings. Settings, schedules, and the log are stored in `%LOCALAPPDATA%\PengingatSholat`, and stay there after you uninstall the app.
 
@@ -53,6 +57,7 @@ Your position is not sent if you turn off **Follow laptop location** in the sett
 
 - The laptop must be awake. If it wakes up more than 5 minutes after a prayer time, you get a notification with a short sound instead of the adhan.
 - Times the app calculates itself can differ from Kemenag by a few minutes.
+- The Hijri date follows the Kemenag criteria and is calculated in advance. If the government announces a different date, change **Adjust Hijri date** in the settings.
 
 ## Build from source
 
@@ -87,17 +92,17 @@ Then open `installer/PengingatSholat.iss` in Inno Setup and press **Ctrl+F9**. T
 
 ### Folders
 
-| Folder         | Contents                                            |
-| -------------- | --------------------------------------------------- |
-| `src/App`      | App startup, tray icon, and log                     |
-| `src/Schedule` | Prayer schedule and the rules for playing the adhan |
-| `src/Location` | City list and location search                       |
-| `src/Settings` | Settings, their window, and starting with Windows   |
-| `src/Island`   | The view at the top of the screen                   |
-| `src/Sound`    | Adhan player                                        |
-| `assets`       | Icon, city list, image, and adhan recordings        |
-| `tests`        | All tests                                           |
-| `installer`    | Installer script                                    |
+| Folder         | Contents                                                   |
+| -------------- | ---------------------------------------------------------- |
+| `src/App`      | App startup, tray icon, and log                            |
+| `src/Schedule` | Prayer schedule and the rules for playing the adhan        |
+| `src/Location` | City list and location search                              |
+| `src/Settings` | Settings, their window, and starting with Windows          |
+| `src/Island`   | The view at the top of the screen                          |
+| `src/Sound`    | Adhan player                                               |
+| `assets`       | Icon, city list, Hijri months, image, and adhan recordings |
+| `tests`        | All tests                                                  |
+| `installer`    | Installer script                                           |
 
 ## License
 

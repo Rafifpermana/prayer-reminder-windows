@@ -41,6 +41,33 @@ namespace PengingatSholat.Tests
             );
         }
 
+        // Layar 1920x1080 dengan skala 150% menyisakan 672 piksel di atas taskbar
+        [Fact]
+        public void SettingsWindow_FitsSmallScreen()
+        {
+            using (Form window = new SettingsForm(new Settings(), new AutoStart("Software", "uji")))
+            {
+                Assert.InRange(window.Height, 0, 672);
+            }
+        }
+
+        [Fact]
+        public void SettingsWindow_NewVersionLinkFits()
+        {
+            using (
+                SettingsForm window = new SettingsForm(
+                    new Settings(),
+                    new AutoStart("Software", "uji")
+                )
+            )
+            {
+                window.AvailableVersion = new Version(10, 10, 10);
+                LinkLabel link = window.Controls.OfType<LinkLabel>().Single();
+
+                Assert.InRange(link.PreferredWidth, 1, link.Width);
+            }
+        }
+
         [Fact]
         public void Windows_TextFitsInsideControls()
         {

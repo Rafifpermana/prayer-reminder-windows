@@ -29,6 +29,8 @@ namespace PengingatSholat
         public bool AlwaysVisible { get; set; } = true;
         public bool RemindBefore { get; set; } = true;
         public bool ShowScheduleAtStart { get; set; }
+        public bool ShowImsak { get; set; } = true;
+        public int HijriAdjustment { get; set; }
         public DateTimeOffset? MutedUntil { get; set; }
         public string CityId { get; set; }
         public bool AutoLocation { get; set; } = true;
@@ -89,6 +91,8 @@ namespace PengingatSholat
                 "SelaluTampil=" + AlwaysVisible,
                 "Ingatkan=" + RemindBefore,
                 "JadwalSaatMulai=" + ShowScheduleAtStart,
+                "TampilImsak=" + ShowImsak,
+                "GeserHijriah=" + HijriAdjustment,
             };
 
             if (MutedUntil != null)
@@ -133,6 +137,7 @@ namespace PengingatSholat
                         UtcOffset = day.UtcOffset,
                         IsEstimate = day.IsEstimate,
                         Sunrise = day.Sunrise,
+                        Imsak = day.Imsak + Shift(Prayer.Subuh),
                         Subuh = day.Subuh + Shift(Prayer.Subuh),
                         Dzuhur = day.Dzuhur + Shift(Prayer.Dzuhur),
                         Ashar = day.Ashar + Shift(Prayer.Ashar),
@@ -148,6 +153,22 @@ namespace PengingatSholat
         public void ChangeAdjustment(Prayer prayer, int change)
         {
             Adjustment[prayer] = Math.Max(-10, Math.Min(10, Adjustment[prayer] + change));
+        }
+
+        // Hitungan bisa berbeda satu hari dari pengumuman pemerintah
+        public void ChangeHijriAdjustment(int change)
+        {
+            HijriAdjustment = Math.Max(-1, Math.Min(1, HijriAdjustment + change));
+        }
+
+        public HijriDate HijriDateOf(DaySchedule day)
+        {
+            return HijriDate.From(day.Date, HijriAdjustment);
+        }
+
+        public bool ShowsImsak(DaySchedule day)
+        {
+            return ShowImsak && HijriDateOf(day)?.IsRamadan == true;
         }
 
         private TimeSpan Shift(Prayer prayer)
@@ -176,6 +197,12 @@ namespace PengingatSholat
                     break;
                 case "JadwalSaatMulai":
                     ShowScheduleAtStart = ParseBool(value, ShowScheduleAtStart);
+                    break;
+                case "TampilImsak":
+                    ShowImsak = ParseBool(value, ShowImsak);
+                    break;
+                case "GeserHijriah":
+                    HijriAdjustment = ParseNumber(value, -1, 1, 0);
                     break;
                 case "SenyapSampai":
                     MutedUntil = ParseTime(value);

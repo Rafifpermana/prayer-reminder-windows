@@ -35,10 +35,7 @@ namespace PengingatSholat
             PrayerTime next = PrayerClock.FindNext(now, schedule);
             PrayerTime latest = FindLatest(now, schedule);
 
-            bool isSoon =
-                settings.RemindBefore
-                && next.Time - now <= SoonWindow
-                && ShouldAppear(next, lastHandled, settings);
+            PrayerTime soon = FindSoon(now, lastHandled, next, settings);
 
             if (
                 latest != null
@@ -59,7 +56,7 @@ namespace PengingatSholat
                     };
                 }
 
-                if (!isSoon)
+                if (soon == null)
                 {
                     Sound sound = ShouldSound(latest, now, settings) ? Sound.Short : Sound.None;
                     return new Decision
@@ -73,9 +70,9 @@ namespace PengingatSholat
 
             return new Decision
             {
-                Shape = isSoon ? IslandShape.Soon : IslandShape.Compact,
+                Shape = soon != null ? IslandShape.Soon : IslandShape.Compact,
                 Sound = Sound.None,
-                Target = next,
+                Target = soon ?? next,
             };
         }
 
@@ -112,6 +109,44 @@ namespace PengingatSholat
         public static DateTimeOffset FixLastHandled(DateTimeOffset lastHandled, DateTimeOffset now)
         {
             return lastHandled - now > SamePrayerWindow ? InitialLastHandled(now) : lastHandled;
+        }
+
+        // Yang sedang dihitung mundur: imsak, sholat berikutnya, atau null
+        private static PrayerTime FindSoon(
+            DateTimeOffset now,
+            DateTimeOffset lastHandled,
+            PrayerTime next,
+            Settings settings
+        )
+        {
+            if (!settings.RemindBefore)
+            {
+                return null;
+            }
+
+            DateTimeOffset imsak = next.Day.ImsakTime;
+
+            if (
+                next.Prayer == Prayer.Subuh
+                && settings.ShowsImsak(next.Day)
+                && now < imsak
+                && imsak - now <= SoonWindow
+            )
+            {
+                return new PrayerTime
+                {
+                    Prayer = Prayer.Subuh,
+                    IsImsak = true,
+                    Time = imsak,
+                    IsEstimate = next.IsEstimate,
+                    Day = next.Day,
+                };
+            }
+
+            bool isSoon =
+                next.Time - now <= SoonWindow && ShouldAppear(next, lastHandled, settings);
+
+            return isSoon ? next : null;
         }
 
         private static bool ShouldAppear(

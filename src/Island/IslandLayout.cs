@@ -29,6 +29,8 @@ namespace PengingatSholat
         public PrayerTime Target { get; set; }
         public DateTimeOffset Now { get; set; }
         public string City { get; set; }
+        public string HijriText { get; set; }
+        public bool ShowImsak { get; set; }
         public float Seconds { get; set; }
         public bool IsAudible { get; set; }
         public bool AlwaysVisible { get; set; }
