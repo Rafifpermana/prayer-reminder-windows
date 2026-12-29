@@ -12,6 +12,14 @@ Prayer Reminder is a small Windows app that shows the next prayer time at the to
 
 You need Windows 11, or Windows 10 version 1903 or later. Administrator rights are not needed.
 
+### Updates
+
+The app looks for a new version once a day. When there is one, open the settings and click **Update**. The app downloads it, closes, installs it, and opens again. Your settings are kept, and an adhan that is playing is not cut off.
+
+Version 1.0.1 and older cannot update themselves. To move to a newer version, close the app with **Exit**, then download the installer again and open it.
+
+See the [changelog](CHANGELOG.md) for what is new in each version.
+
 ## Features
 
 - Shows the next prayer and the time remaining
@@ -21,20 +29,22 @@ You need Windows 11, or Windows 10 version 1903 or later. Administrator rights a
 - Lets you set each prayer to adhan, silent, or off, and adjust its time by up to 10 minutes
 - Can be muted for 1 hour, 2 hours, or until tomorrow
 - Hides the small view while another app is full screen
+- Tells you when there is a new version and installs it with one click
 
 ## How to use
 
 The app has an icon near the clock. Left-click it to see the schedule for the day. Right-click it for the menu:
 
-| Menu                  | What it does                                    |
-| --------------------- | ----------------------------------------------- |
-| Today's schedule      | Opens the schedule for the day                  |
-| Test adhan            | Plays the adhan as a test                       |
-| Mute                  | Mutes for 1 hour, 2 hours, or until tomorrow    |
-| Unmute                | Turns the sound back on, shown only while muted |
-| Always show on screen | Shows or hides the small view                   |
-| Settings              | Opens the settings: city, prayers, and volume   |
-| Exit                  | Closes the app                                  |
+| Menu                  | What it does                                           |
+| --------------------- | ------------------------------------------------------ |
+| Update to version ... | Installs the new version, shown only when there is one |
+| Today's schedule      | Opens the schedule for the day                         |
+| Test adhan            | Plays the adhan as a test                              |
+| Mute                  | Mutes for 1 hour, 2 hours, or until tomorrow           |
+| Unmute                | Turns the sound back on, shown only while muted        |
+| Always show on screen | Shows or hides the small view                          |
+| Settings              | Opens the settings: city, prayers, and volume          |
+| Exit                  | Closes the app                                         |
 
 If the app cannot find your city, the settings window opens. Click **Change city** to choose it yourself.
 
@@ -46,6 +56,9 @@ To remove the app, close it with **Exit**, then uninstall it from the Windows Se
 | -------------------------------------------- | ------------------------------------ | ----------------------------- |
 | [myQuran](https://api.myquran.com)           | City number and month                | To get the Kemenag schedule   |
 | [BigDataCloud](https://www.bigdatacloud.com) | Your position, rounded to about 1 km | To find the name of your city |
+| [GitHub](https://github.com)                 | Nothing about you or your settings   | To find and download updates  |
+
+Like any website, these services can see your IP address.
 
 Your position is not sent if you turn off **Follow laptop location** in the settings. Settings, schedules, and the log are stored in `%LOCALAPPDATA%\PengingatSholat`, and stay there after you uninstall the app.
 
@@ -89,7 +102,7 @@ Then open `installer/PengingatSholat.iss` in Inno Setup and press **Ctrl+F9**. T
 
 | Folder         | Contents                                            |
 | -------------- | --------------------------------------------------- |
-| `src/App`      | App startup, tray icon, and log                     |
+| `src/App`      | App startup, tray icon, updates, and log            |
 | `src/Schedule` | Prayer schedule and the rules for playing the adhan |
 | `src/Location` | City list and location search                       |
 | `src/Settings` | Settings, their window, and starting with Windows   |
