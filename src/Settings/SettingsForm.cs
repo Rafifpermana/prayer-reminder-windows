@@ -18,9 +18,13 @@ namespace PengingatSholat
         // Tiap isian menitipkan cara mengisi dirinya di sini, lalu RefreshValues menjalankan semuanya
         private readonly List<Action> fillers = new List<Action>();
         private bool isFilling;
+        private LinkLabel updateLabel;
+        private Button updateButton;
 
         public event EventHandler Changed;
         public event EventHandler TestClicked;
+        public event EventHandler UpdateClicked;
+        public event EventHandler DownloadPageClicked;
 
         public SettingsForm(Settings settings, AutoStart autoStart)
         {
@@ -49,6 +53,7 @@ namespace PengingatSholat
             AutoScaleMode = AutoScaleMode.Dpi;
             ResumeLayout();
             RefreshValues();
+            ShowUpdate(new UpdateStatus());
         }
 
         protected override void OnLoad(EventArgs e)
@@ -71,6 +76,20 @@ namespace PengingatSholat
             }
 
             isFilling = false;
+        }
+
+        public void ShowUpdate(UpdateStatus status)
+        {
+            int linkStart = status.Text.IndexOf(UpdateStatus.LinkText, StringComparison.Ordinal);
+
+            updateLabel.Text = status.Text;
+            updateLabel.LinkArea =
+                linkStart < 0
+                    ? new LinkArea(0, 0)
+                    : new LinkArea(linkStart, UpdateStatus.LinkText.Length);
+            updateButton.Text = status.ButtonText;
+            updateButton.Enabled = status.CanStart;
+            updateButton.Visible = status.State != UpdateState.None;
         }
 
         private void Change(Action change)
@@ -249,14 +268,21 @@ namespace PengingatSholat
 
         private void AddFooter(int y)
         {
-            AddLabel(
-                "Changes are saved automatically.",
+            string version = "Version " + UpdateChecker.CurrentVersion;
+            Place(new Label { Text = version, ForeColor = Gray }, 32, y, 340, 20);
+
+            updateLabel = Place(
+                new LinkLabel { AccessibleName = "Update status" },
                 32,
-                y + 8,
-                300,
-                Gray,
-                ContentAlignment.MiddleLeft
+                y + 21,
+                340,
+                20
             );
+            updateLabel.LinkClicked += (s, e) => DownloadPageClicked?.Invoke(this, EventArgs.Empty);
+
+            updateButton = AddButton("Update", 382, y, 106);
+            updateButton.Height = 40;
+            updateButton.Click += (s, e) => UpdateClicked?.Invoke(this, EventArgs.Empty);
 
             Button doneButton = AddButton("Done", 498, y, 110);
             doneButton.Height = 40;

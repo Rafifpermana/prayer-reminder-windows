@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Linq;
+using System.Reflection;
 using System.Windows.Forms;
 using Microsoft.Win32;
 using Xunit;
@@ -114,6 +115,83 @@ namespace PengingatSholat.Tests
         }
 
         [Fact]
+        public void Footer_ShowsInstalledVersion()
+        {
+            string version = "Version " + UpdateChecker.CurrentVersion;
+
+            Assert.Single(AllControls(window).OfType<Label>(), x => x.Text == version);
+        }
+
+        [Fact]
+        public void Update_NoNewVersion_IsHidden()
+        {
+            Assert.Equal("", Find<LinkLabel>("Update status").Text);
+            Assert.False(IsShown(FindButton("Update")));
+        }
+
+        [Theory]
+        [InlineData(UpdateState.Available, "Version 1.1.0 is available", "Update", true)]
+        [InlineData(UpdateState.Downloading, "Downloading version 1.1.0, 60%", "Update", false)]
+        [InlineData(
+            UpdateState.AfterAdhan,
+            "Downloaded. It will install after the adhan.",
+            "Update",
+            false
+        )]
+        [InlineData(
+            UpdateState.Installing,
+            "Installing. The app will close and reopen.",
+            "Update",
+            false
+        )]
+        [InlineData(UpdateState.Failed, "The update failed. Get it from GitHub", "Try again", true)]
+        public void Update_ShowsEachState(
+            UpdateState state,
+            string text,
+            string buttonText,
+            bool canClick
+        )
+        {
+            window.ShowUpdate(Status(state));
+
+            LinkLabel label = Find<LinkLabel>("Update status");
+            Button button = FindButton(buttonText);
+            Assert.Equal(text, label.Text);
+            Assert.True(label.GetPreferredSize(Size.Empty).Width <= label.Width);
+            Assert.True(button.GetPreferredSize(Size.Empty).Width <= button.Width);
+            Assert.Equal(canClick, button.Enabled);
+            Assert.True(IsShown(button));
+            Assert.Equal(0, changeCount);
+        }
+
+        [Fact]
+        public void Update_OnlyFailureHasLink()
+        {
+            LinkLabel label = Find<LinkLabel>("Update status");
+
+            window.ShowUpdate(Status(UpdateState.Failed));
+            Assert.Equal(
+                "Get it from GitHub",
+                label.Text.Substring(label.LinkArea.Start, label.LinkArea.Length)
+            );
+
+            window.ShowUpdate(Status(UpdateState.Available));
+            Assert.Equal(0, label.LinkArea.Length);
+        }
+
+        [Fact]
+        public void UpdateButton_TellsTheApp()
+        {
+            int clickCount = 0;
+            window.UpdateClicked += (s, e) => clickCount++;
+            window.ShowUpdate(Status(UpdateState.Available));
+
+            FindButton("Update").AccessibilityObject.DoDefaultAction();
+
+            Assert.Equal(1, clickCount);
+        }
+
+        [Fact]
         public void SetVolume_WorksWhilePlaying()
         {
             using (SoundSource source = new SoundSource(AdhanPlayer.FilePath(Prayer.Isya), 80))
@@ -148,6 +226,32 @@ namespace PengingatSholat.Tests
                 IslandLayout.ButtonAt(IslandShape.Schedule, new PointF(494, 272))
             );
             Assert.False(IslandLayout.Settings.IntersectsWith(IslandLayout.Close));
+        }
+
+        private static UpdateStatus Status(UpdateState state)
+        {
+            return new UpdateStatus
+            {
+                State = state,
+                Version = new Version(1, 1, 0),
+                Percent = 60,
+            };
+        }
+
+        // Visible selalu false selama jendelanya belum dibuka, jadi tandanya dibaca langsung
+        private static bool IsShown(Control control)
+        {
+            MethodInfo getState = typeof(Control).GetMethod(
+                "GetState",
+                BindingFlags.Instance | BindingFlags.NonPublic
+            );
+
+            return (bool)getState.Invoke(control, new object[] { 2 });
+        }
+
+        private Button FindButton(string text)
+        {
+            return AllControls(window).OfType<Button>().Single(x => x.Text == text);
         }
 
         private T Find<T>(string name)
