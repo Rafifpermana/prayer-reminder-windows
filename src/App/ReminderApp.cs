@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Net.NetworkInformation;
 using System.Threading;
@@ -11,6 +12,9 @@ namespace PengingatSholat
 {
     public class ReminderApp : ApplicationContext
     {
+        private const string DownloadPage =
+            "https://github.com/Rafifpermana/prayer-reminder-windows/releases/latest";
+
         private readonly string settingsPath = Path.Combine(Log.Folder, "pengaturan.txt");
         private readonly Settings settings;
         private readonly KemenagSource source = new KemenagSource();
@@ -19,9 +23,12 @@ namespace PengingatSholat
         private readonly TrayIcon tray = new TrayIcon();
         private readonly AdhanPlayer player = new AdhanPlayer();
         private readonly LocationFinder locationFinder;
+        private readonly UpdateChecker updateChecker = new UpdateChecker();
+        private readonly UpdateDownloader updateDownloader = new UpdateDownloader();
         private readonly Timer timer = new Timer();
         private readonly Timer networkDelay = new Timer { Interval = 2000 };
         private readonly Timer closeDelay = new Timer();
+        private readonly Timer installDelay = new Timer { Interval = 1500 };
         private readonly SynchronizationContext uiContext;
 
         private List<DaySchedule> schedule = new List<DaySchedule>();
@@ -33,6 +40,13 @@ namespace PengingatSholat
         private IslandShape shape;
         private PrayerTime target;
         private DateTimeOffset lastHandled;
+        private UpdateStatus updateStatus = new UpdateStatus();
+        private Release update;
+        private string downloadedFile;
+        private bool lastUpdateFailed;
+
+        // Pemasang yang dibuka Program setelah aplikasi ini tertutup, atau null
+        public string InstallerPath { get; private set; }
 
         private City City
         {
@@ -44,14 +58,21 @@ namespace PengingatSholat
             get { return City.UtcOffset; }
         }
 
-        public ReminderApp()
+        private bool IsUpdating
         {
+            get { return updateStatus.State != UpdateState.None && !updateStatus.CanStart; }
+        }
+
+        public ReminderApp(bool lastUpdateFailed)
+        {
+            this.lastUpdateFailed = lastUpdateFailed;
             settings = Settings.Load(settingsPath);
             shape = settings.ShowScheduleAtStart ? IslandShape.Schedule : IslandShape.Compact;
 
             locationFinder = new LocationFinder(settings);
             locationFinder.CityFound += OnCityFound;
             locationFinder.Failed += OnLocationFailed;
+            updateChecker.Changed += OnUpdateChanged;
             tray.Clicked += OnTrayClicked;
             tray.CommandSelected += OnCommandSelected;
             island.ButtonClicked += OnButtonClicked;
@@ -59,6 +80,7 @@ namespace PengingatSholat
             timer.Tick += OnCheckNeeded;
             closeDelay.Tick += OnCloseDelayPassed;
             networkDelay.Tick += OnNetworkReady;
+            installDelay.Tick += OnInstallDelayPassed;
 
             uiContext = SynchronizationContext.Current;
             NetworkChange.NetworkAddressChanged += OnNetworkChanged;
@@ -75,6 +97,7 @@ namespace PengingatSholat
             DateTimeOffset now = DateTimeOffset.Now;
             ResetScheduleIfCityChanged();
             locationFinder.Check(now);
+            CheckForUpdate(now);
 
             if (!isLoading && PrayerClock.NeedsReload(now, lastLoad, schedule))
             {
@@ -114,7 +137,7 @@ namespace PengingatSholat
                 next.Prayer,
                 PrayerClock.TrayText(next, now) + (isMuted ? " (muted)" : "")
             );
-            tray.UpdateMenu(isMuted, settings.AlwaysVisible);
+            UpdateTrayMenu();
 
             TimeSpan interval =
                 shape == IslandShape.Soon
@@ -207,6 +230,83 @@ namespace PengingatSholat
             }
         }
 
+        private async void CheckForUpdate(DateTimeOffset now)
+        {
+            await updateChecker.CheckAsync(now);
+
+            if (!IsUpdating)
+            {
+                updateDownloader.Clean();
+            }
+        }
+
+        private async void StartUpdate()
+        {
+            if (!updateStatus.CanStart)
+            {
+                return;
+            }
+
+            update = updateChecker.Available ?? update;
+            SetUpdateState(UpdateState.Downloading);
+
+            try
+            {
+                downloadedFile = await updateDownloader.DownloadAsync(
+                    update,
+                    new Progress<int>(ShowProgress)
+                );
+                SetUpdateState(UpdateState.Installing);
+                installDelay.Start();
+            }
+            catch (Exception e)
+            {
+                Log.Write("Pembaruan gagal diunduh: " + e.Message);
+                SetUpdateState(UpdateState.Failed);
+            }
+        }
+
+        private void ShowProgress(int percent)
+        {
+            if (updateStatus.State == UpdateState.Downloading)
+            {
+                SetUpdateState(UpdateState.Downloading, percent);
+            }
+        }
+
+        private void SetUpdateState(UpdateState state, int percent = 0)
+        {
+            updateStatus = new UpdateStatus
+            {
+                State = state,
+                Version = update?.Version,
+                Percent = percent,
+            };
+            settingsWindow?.ShowUpdate(updateStatus);
+            UpdateTrayMenu();
+        }
+
+        private void UpdateTrayMenu()
+        {
+            tray.UpdateMenu(
+                settings.IsMuted(DateTimeOffset.Now),
+                settings.AlwaysVisible,
+                updateStatus
+            );
+        }
+
+        private static void OpenDownloadPage()
+        {
+            try
+            {
+                Process.Start(DownloadPage);
+            }
+            catch (Exception e)
+            {
+                Log.Write("Halaman unduhan gagal dibuka: " + e.Message);
+            }
+        }
+
         private void SwitchTo(IslandShape newShape)
         {
             SetShape(newShape, target);
@@ -268,6 +368,10 @@ namespace PengingatSholat
                 case TrayCommand.OpenSettings:
                     OpenSettings();
                     break;
+                case TrayCommand.Update:
+                    OpenSettings();
+                    StartUpdate();
+                    break;
                 case TrayCommand.Exit:
                     ExitThread();
                     break;
@@ -281,7 +385,10 @@ namespace PengingatSholat
                 settingsWindow = new SettingsForm(settings, new AutoStart());
                 settingsWindow.Changed += OnSettingsChanged;
                 settingsWindow.TestClicked += (s, e) => TestAdhan();
+                settingsWindow.UpdateClicked += (s, e) => StartUpdate();
+                settingsWindow.DownloadPageClicked += (s, e) => OpenDownloadPage();
                 settingsWindow.FormClosed += (s, e) => settingsWindow = null;
+                settingsWindow.ShowUpdate(updateStatus);
                 settingsWindow.Show();
             }
 
@@ -335,6 +442,41 @@ namespace PengingatSholat
             Refresh();
         }
 
+        private void OnUpdateChanged(object sender, EventArgs e)
+        {
+            if (IsUpdating)
+            {
+                return;
+            }
+
+            update = updateChecker.Available;
+
+            if (update != null && lastUpdateFailed)
+            {
+                lastUpdateFailed = false;
+                SetUpdateState(UpdateState.Failed);
+                OpenSettings();
+            }
+            else
+            {
+                SetUpdateState(update == null ? UpdateState.None : UpdateState.Available);
+            }
+        }
+
+        // Azan yang sedang berbunyi tidak dipotong. Dicoba lagi sampai selesai
+        private void OnInstallDelayPassed(object sender, EventArgs e)
+        {
+            if (shape == IslandShape.Adhan)
+            {
+                SetUpdateState(UpdateState.AfterAdhan);
+            }
+            else
+            {
+                InstallerPath = downloadedFile;
+                ExitThread();
+            }
+        }
+
         private void OnLocationFailed(object sender, EventArgs e)
         {
             if (!settings.IsCityKnown && !alreadyAsked)
@@ -353,6 +495,7 @@ namespace PengingatSholat
         {
             networkDelay.Stop();
             locationFinder.CheckAgain();
+            updateChecker.Retry();
             networkDelay.Start();
         }
 
@@ -373,6 +516,7 @@ namespace PengingatSholat
                 SystemEvents.TimeChanged -= OnCheckNeeded;
                 networkDelay.Dispose();
                 closeDelay.Dispose();
+                installDelay.Dispose();
                 locationFinder.Dispose();
                 settingsWindow?.Dispose();
                 player.Dispose();

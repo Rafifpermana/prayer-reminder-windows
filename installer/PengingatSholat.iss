@@ -49,3 +49,29 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\PengingatSholat.exe"; Description: "Open Prayer Reminder now"; Flags: nowait postinstall skipifsilent
+
+; Tombol Update di aplikasi menjalankan pemasang ini dengan /SILENT. Setelah selesai aplikasinya
+; dibuka lagi. Kalau gagal, versi lama yang dibuka dan diberi tahu lewat --update-failed
+[Code]
+var
+  IsInstalled: Boolean;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+    IsInstalled := True;
+end;
+
+procedure DeinitializeSetup;
+var
+  Parameter: String;
+  ResultCode: Integer;
+begin
+  if not WizardSilent then
+    Exit;
+
+  if not IsInstalled then
+    Parameter := '--update-failed';
+
+  Exec(ExpandConstant('{autopf}\PengingatSholat\PengingatSholat.exe'), Parameter, '', SW_SHOWNORMAL, ewNoWait, ResultCode);
+end;
