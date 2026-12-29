@@ -14,7 +14,7 @@ namespace PengingatSholat.Tests
             FileVersionInfo info = FileVersionInfo.GetVersionInfo(Program);
 
             Assert.Equal("Prayer Reminder", info.FileDescription);
-            Assert.Equal("1.0.1.0", info.FileVersion);
+            Assert.Equal("1.0.2.0", info.FileVersion);
         }
 
         [Fact]
